@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { buildMirrorSystemPrompt, buildMirrorNowBlock, pickNegativeInventory, type MirrorPromptConfig } from '../mirrorPrompt.js';
-import { wayInSuffix, WAYS_IN, WAY_IN_IDS } from '../waysIn.js';
 import { buildSessionLogPrompt, SessionLogSchema } from '../sessionLogPrompt.js';
 import { REALITY_RULES } from '../../constants/realityRules.js';
 
@@ -49,8 +48,12 @@ describe('buildMirrorSystemPrompt', () => {
         }
     });
 
+    // "I am safe" passed a test written against what it isn't (beta, 2026-12-15)
     it('roots every fundamental belief in the self, and turns it into its most positive form', () => {
-        expect(prompt).toContain('it is entirely about the self (I am ___).');
+        expect(prompt).toContain('A fundamental belief is entirely about the self (I am ___): it is complete with the person alone, and it means the same wherever they are and whoever is around.');
+        expect(prompt).toContain('It is the form of powerlessness active right now, one of the core characteristics denied (Reality Rule 25)');
+        expect(prompt).toContain('the opinion is a decision the person is making right now, usually without noticing (Reality Rule 5)');
+        expect(prompt).not.toContain('it is NOT fundamental');
         expect(prompt).not.toContain('Life is ___');
         expect(prompt).toContain('name its empowered opposite in its most positive form (Reality Rule 25)');
         expect(prompt).not.toContain('turned plainly positive');
@@ -163,12 +166,27 @@ describe('prompt caching', () => {
 describe('ways in', () => {
     const prompt = buildMirrorSystemPrompt(config);
 
-    it('offers every way in, chosen by fit and then least recent use', () => {
-        expect(prompt).toContain('CHOOSE THE WAY IN');
-        expect(prompt).toContain('choose the one used least recently');
-        for (const id of ['feel_it_now', 'preferred_you_replay', 'role_model', 'advice_to_others', 'two_sets_of_actions', 'act_as_if', 'excitement_scan'] as const) {
-            expect(prompt).toContain(WAYS_IN[id].toUpperCase());
+    // Rotating the ways in pushed feeling out: actions came before it in every Dec 4–15 session (owner, 2026-12-15)
+    it('starts with the feeling every time, and opens the other ways in only as doors into it', () => {
+        const step2 = prompt.slice(prompt.indexOf('Step 2 — EMBODY'), prompt.indexOf('Step 3 — REFRAME'));
+        expect(step2).toContain('Step 2 — EMBODY THE NEW BELIEFS: This step matters. Give it all the time it needs.');
+        expect(step2).toContain('FEEL IT FIRST: The person feels the new belief first, fully, as already true right now.');
+        expect(step2).toContain('so the feeling comes before anything they will do. Start with FEEL IT NOW. When the feeling is slow to come, the other ways in below are doors into the same feeling');
+        expect(step2).toContain('Whichever door opens, come back to the feeling and let it grow.');
+        for (const door of ['PREFERRED-YOU REPLAY', 'ROLE MODEL', 'ADVICE TO OTHERS', 'ACT AS IF']) {
+            expect(step2.indexOf(door)).toBeGreaterThan(step2.indexOf('FEEL IT NOW:'));
         }
+        for (const gone of ['CHOOSE THE WAY IN', 'least recently', 'the default', 'TWO SETS OF ACTIONS', 'Do not rush']) {
+            expect(step2).not.toContain(gone);
+        }
+    });
+
+    // The body was off limits since Aug 21; whether to go there is the character's call (owner, 2026-12-15)
+    it('lets the feeling fill them before any picture of what they do, and leaves the body to the character', () => {
+        expect(prompt).toContain('The feeling leads: feel → thoughts arrive → ideas for action emerge.');
+        expect(prompt).toContain('Give the feeling as many turns as it takes to fill them. Once it does, help the thoughts emerge: from inside that feeling, they see themselves doing something');
+        expect(prompt).toContain('If no picture comes, they stay with the feeling; the ideas come from it.');
+        expect(prompt).not.toMatch(/body sensations|every cell/i);
     });
 
     // As a way in, the lamp had the character make the wish for them (beta, 2026-11-11)
@@ -176,13 +194,14 @@ describe('ways in', () => {
         const surfacing = prompt.slice(prompt.indexOf('First movement — SURFACING'), prompt.indexOf('FAST PATH'));
         expect(surfacing).toContain('MAGIC LAMP: When they cannot tell what they feel or what they want');
         expect(surfacing).toContain('The wish is theirs to make');
-        const waysIn = prompt.slice(prompt.indexOf('CHOOSE THE WAY IN'), prompt.indexOf('Step 3 — REFRAME'));
-        expect(waysIn).not.toContain('MAGIC LAMP');
-        expect(Object.keys(WAYS_IN)).not.toContain('magic_lamp');
+        const step2 = prompt.slice(prompt.indexOf('Step 2 — EMBODY'), prompt.indexOf('Step 3 — REFRAME'));
+        expect(step2).not.toContain('MAGIC LAMP');
     });
 
-    it('lets action lead to the feeling, with the excitement scan as a way in rather than a fallback', () => {
-        expect(prompt).toContain('Action can also lead: acting on what excites them moves their focus, and the feeling follows (Reality Rule 24)');
+    it('keeps the decision when the feeling stays out of reach, and lets action carry it', () => {
+        expect(prompt).toContain('WHEN THE FEELING IS SLOW TO COME: If they do not understand why it matters, explain it');
+        expect(prompt).toContain('WHEN THE FEELING STAYS OUT OF REACH TODAY: The decision stands on its own, and the feeling follows it, sometimes after some persistence (Reality Rule 12).');
+        expect(prompt).toContain('acting on what excites them moves their focus, and the feeling follows (Reality Rule 24)');
         expect(prompt).toContain('go do it now, as the person who holds the new belief');
         expect(prompt).not.toMatch(/fallback/i);
     });
@@ -233,23 +252,11 @@ describe('ways in', () => {
         expect(prompt).not.toContain('Feeling Bridge');
     });
 
-    it('labels a recap with its way in, and ignores unknown values', () => {
-        expect(wayInSuffix('act_as_if')).toBe(' [Way in: Act as if]');
-        expect(wayInSuffix('magic_lamp')).toBe('');
-        expect(wayInSuffix(undefined)).toBe('');
-        expect(wayInSuffix('door_c')).toBe('');
-    });
-
-    it('asks the session log for every way in', () => {
-        const logPrompt = buildSessionLogPrompt('user: hi');
-        for (const id of WAY_IN_IDS) expect(logPrompt).toContain(`- ${id}:`);
-        expect(logPrompt).not.toContain('magic_lamp');
-    });
-
-    // A yes to one new line in a session replaced the whole identity (beta, 2026-11-20)
-    it('records no identity from a session: who they decided to be is theirs to write', () => {
-        expect(Object.keys(SessionLogSchema.shape)).toEqual(['session_recap', 'way_in']);
-        expect(buildSessionLogPrompt('user: hi')).not.toMatch(/decided to be|identity/i);
+    // A yes to one new line in a session replaced the whole identity (beta, 2026-11-20);
+    // the way in was recorded only to rotate it (owner, 2026-12-15)
+    it('keeps only the recap from a session: no identity and no way in', () => {
+        expect(Object.keys(SessionLogSchema.shape)).toEqual(['session_recap']);
+        expect(buildSessionLogPrompt('user: hi')).not.toMatch(/decided to be|identity|way_in/i);
     });
 });
 
@@ -270,8 +277,15 @@ describe('the Reality Rules', () => {
 
     it('puts commitment before the feeling, a belief down to a decision, and integrity with oneself first', () => {
         expect(REALITY_RULES).toContain('Commitment comes first and the feeling follows it');
-        expect(REALITY_RULES).toContain('The opinion is a decision, often made unconsciously');
+        expect(REALITY_RULES).toContain('The opinion is a decision the character is making right now, usually unconsciously');
         expect(REALITY_RULES).toContain('Integrity begins with the character itself');
+    });
+
+    // Feeling is the most powerful way to change; action is the other way (owner, 2026-12-15)
+    it('changes thoughts through the feeling first, and through action too', () => {
+        expect(REALITY_RULES).toContain('A character changes its thoughts by changing what it feels: it imagines feeling an emotion, and new thoughts matching that feeling arise, suggesting actions.');
+        expect(REALITY_RULES).toContain('Changing its actions changes its thoughts too.');
+        expect(REALITY_RULES).not.toContain('not by thinking differently');
     });
 
     it('relabels each circumstance from who the character decided to be', () => {

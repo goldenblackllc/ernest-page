@@ -10,7 +10,6 @@ import { geohashForLocation } from 'geofire-common';
 import { buildDossierPrompt, DOSSIER_WORD_LIMIT } from './lib/ai/dossierPrompt.js';
 import { safeTimeZone, localDateKey } from './lib/utils/relativeDates.js';
 import { buildSessionLogPrompt, SessionLogSchema } from './lib/ai/sessionLogPrompt.js';
-import type { WayIn } from './lib/ai/waysIn.js';
 import { generateCondensedTranscript, type CondensedTranscript } from './lib/ai/condensedTranscript.js';
 import { buildActionsPrompt, ActionsSchema, toSessionActions } from './lib/ai/actionsPrompt.js';
 import { applySessionActions, currentActions, type Action, type SessionActions } from './lib/actions.js';
@@ -112,7 +111,7 @@ export const processChat = onDocumentUpdated(
             // Saved once: a retry after a later failure must not add a second
             // recap or count the session twice.
             const dossierPromise = (userData && recap && !chat.metadataSaved)
-                ? saveSessionMetadata({ userRef: userDoc.ref, userData, uid, sessionRecap: recap.session_recap, wayIn: recap.way_in, rewrittenDossier, actions, today, sessionStartedAt: chat.createdAt || now, sessionCount })
+                ? saveSessionMetadata({ userRef: userDoc.ref, userData, uid, sessionRecap: recap.session_recap, rewrittenDossier, actions, today, sessionStartedAt: chat.createdAt || now, sessionCount })
                     .then(() => ref.update({ metadataSaved: true }))
                 : Promise.resolve();
 
@@ -228,7 +227,7 @@ async function analyzeSession(userData: FirebaseFirestore.DocumentData, transcri
         generateWithFallback({
             primaryModelId: OPUS_MODEL,
             schema: z.object({
-                rewritten_dossier: z.string().describe(`Complete rewritten dossier with all eight sections (under ${DOSSIER_WORD_LIMIT} words), no header line.`),
+                rewritten_dossier: z.string().describe(`Complete rewritten dossier with all seven sections (under ${DOSSIER_WORD_LIMIT} words), no header line.`),
             }),
             prompt: dossierPrompt,
         }),
@@ -259,16 +258,15 @@ async function saveSessionMetadata(opts: {
     userData: FirebaseFirestore.DocumentData;
     uid: string;
     sessionRecap: string;
-    wayIn: WayIn;
     rewrittenDossier: string | undefined;
     actions: SessionActions | undefined;
     today: string;
     sessionStartedAt: number;
     sessionCount: number;
 }): Promise<void> {
-    const { userRef, userData, uid, sessionRecap, wayIn, actions, today, sessionStartedAt, sessionCount } = opts;
+    const { userRef, userData, uid, sessionRecap, actions, today, sessionStartedAt, sessionCount } = opts;
     const existingRecaps = userData?.session_recaps || [];
-    const newRecap = { date: today, at: sessionStartedAt, recap: sessionRecap, way_in: wayIn };
+    const newRecap = { date: today, at: sessionStartedAt, recap: sessionRecap };
     const updatedRecaps = [newRecap, ...existingRecaps].slice(0, 5);
 
     // No second condense pass: each rewrite prunes to the section budgets, so a

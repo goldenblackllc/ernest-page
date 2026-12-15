@@ -236,48 +236,41 @@ describe('mirrorReply character age', () => {
     });
 });
 
-describe('mirrorReply and who the person decided to be', () => {
+describe('mirrorReply opening: who they are deciding to be', () => {
     // Its own uid, so these calls don't count toward the other tests' rate limit
     async function system(): Promise<string> {
         await handler({ auth: { uid: 'u-identity' }, data: { messages: [{ role: 'user', content: 'Hi' }], sessionId: 's-identity', localTime: 'Monday 7:05 PM', timeZone: 'UTC' } });
         return h.generateTextWithFallback.mock.calls.at(-1)![0].messages[0].content;
     }
 
-    it('gives the character the identity, to remind them of it or offer to fold new beliefs in', async () => {
-        h.state.user.identity = { text: 'I am a gentleman, a father, and retired.', title: 'Gentleman, Father, Retired' };
-        const prompt = await system();
-        expect(prompt).toContain('[WHO THEY DECIDED TO BE]\nIn their own words, this is who the person has decided to be:\nI am a gentleman, a father, and retired.');
-        expect(prompt).toContain('remind them they already decided this');
-        expect(prompt).toContain('offer once to fold it in');
-        expect(prompt).toContain('When there is nothing to offer, carry on with the way in.');
-    });
-
-    // An offer that shared a message with the way in went unanswered (beta, 2026-11-09)
-    it('gives an offer a turn of its own, so the way in waits for their answer', async () => {
-        for (const identity of [{ text: 'I am calm.', title: 'Calm' }, undefined]) {
+    // Checking new beliefs against the identity interrupted the session (owner, 2026-12-15).
+    // The Bible is compiled from the identity, so the character still carries it.
+    it('leaves the identity to the Bible: no reminder and no offer of new wording', async () => {
+        for (const identity of [{ text: 'I am a gentleman, a father, and retired.', title: 'Gentleman, Father, Retired' }, undefined]) {
             h.state.user.identity = identity;
             const prompt = await system();
-            expect(prompt).toContain('Give the offer a turn of its own: end your message with it, ask nothing else, and go on to the way in once they have answered.');
-            expect(prompt).not.toContain('Then carry on with the way in');
+            expect(prompt).not.toContain('WHO THEY DECIDED TO BE');
+            expect(prompt).not.toContain('I am a gentleman, a father, and retired.');
+            expect(prompt).not.toMatch(/fold it in|Give the offer a turn|Dream button/);
+            expect(prompt).toContain('see the belief behind it, decide who they prefer to be, feel that now, and turn it into something they will do.');
         }
     });
 
-    it('offers a first one when they have none yet', async () => {
-        expect(await system()).toContain('The person has not put who they decided to be into words yet.');
-    });
-
-    it('offers the decision in its most positive form, and leaves the choice with them', async () => {
+    // Beliefs are decisions being made right now, usually unconsciously, so not about the past (owner, 2026-12-15)
+    it('speaks of beliefs as decisions made now', async () => {
         const prompt = await system();
-        expect(prompt).toContain('in the present tense, in their most positive form, short enough to hold in mind');
-        expect(prompt).toContain('They can take it, change the words, or leave it for now; whatever they choose is fine.');
+        expect(prompt).toContain('the same people, the same tastes, and the beliefs they prefer.');
+        expect(prompt).toContain('a belief they are deciding right now, usually without noticing, that in some form says they are powerless');
+        expect(prompt).toContain('circumstances follow decisions, and the difference is not proof that they are not you.');
+        expect(prompt).not.toMatch(/never took on|an old belief|leftover results/);
     });
 
-    // A session saved a yes over the whole identity (beta, 2026-11-20); now only the person saves it
-    it('offers new wording as a suggestion they save themselves in Dream', async () => {
-        for (const identity of [{ text: 'I am calm.', title: 'Calm' }, undefined]) {
-            h.state.user.identity = identity;
-            expect(await system()).toContain('It is a suggestion they save themselves if they want it: who they decided to be is under "Who are you?" behind the Dream button at the bottom of the screen');
-        }
+    // The way in was shown only so the character could rotate it, which kept feeling first from leading (owner, 2026-12-15)
+    it('shows recent sessions without the way in they used', async () => {
+        h.state.user.session_recaps = [{ date: '2026-10-18', at: STARTED - 86_400_000, recap: 'Talked about the garden.', way_in: 'act_as_if' }];
+        const prompt = await system();
+        expect(prompt).toContain('Talked about the garden.');
+        expect(prompt).not.toMatch(/way in:/i);
     });
 });
 
