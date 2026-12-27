@@ -33,7 +33,7 @@ const CondensedTranscriptSchema = z.object({
     editorial_note: z.string().optional().describe('Brief note on what you preserved and what you cut'),
     language: z.string().optional().describe('Primary language of the conversation (e.g., "English", "Español", "日本語")'),
     thumbnail: ThumbnailBriefSchema.optional().describe('What the thumbnail shows: the insight as words, the action as the picture (STEP 6)'),
-    reached_close: z.boolean().optional().describe('Did the Ideal Self reach the CLOSE phase — naming the belief shift, assigning specific actions, and releasing the user with warmth? True only if the conversation completed its full arc. False if the user quit early, the conversation stalled, or it never progressed past surface-level Q&A.'),
+    reached_close: z.boolean().optional().describe('Did the Ideal Self reach the CLOSE phase — naming the belief shift and the specific actions the user chose, and releasing them with warmth? True only if the conversation completed its full arc. False if the user quit early, the conversation stalled, or it never progressed past surface-level Q&A.'),
 });
 
 export type CondensedTranscript = z.infer<typeof CondensedTranscriptSchema>;
@@ -91,7 +91,7 @@ STEP 5: SESSION COMPLETION
 - reached_close: Did the Ideal Self reach the CLOSE phase of the conversation?
 - A proper CLOSE is a FINAL structured sequence near the END of the conversation. It requires ALL of the following:
   (a) The Ideal Self explicitly named the OLD belief and the NEW empowered belief replacing it (e.g., "You believe X. The truth is Y."), AND
-  (b) The Ideal Self assigned SPECIFIC PHYSICAL ACTIONS the user should take (not just insights or questions — actual things to do), AND
+  (b) The user chose SPECIFIC PHYSICAL ACTIONS to take, their own ideas or ones the Ideal Self offered (not just insights or questions — actual things to do), AND
   (c) The Ideal Self's FINAL message was a RELEASE — a closing statement that does NOT end with a question, does NOT invite further exploration, and does NOT ask "what do you think?" or "how does that feel?" It ends the session with warmth and finality.
 - CRITICAL: Deep insights, powerful observations, and penetrating questions are NOT a close. If the Ideal Self's last message ends with a question like "What's it like to hear that?" or "Does that resonate?" — that is mid-conversation, NOT a close. The Ideal Self was still working. Set false.
 - CRITICAL: If the conversation simply stops (user closes the window) while the Ideal Self was still asking questions or exploring — that is NOT a close. The session was interrupted. Set false.
@@ -100,7 +100,7 @@ STEP 5: SESSION COMPLETION
 STEP 6: THUMBNAIL BRIEF
 The post's thumbnail shows the Ideal Self living the outcome of the conversation: the new belief as words, the chosen action as the picture. Strangers may see it, so it must reveal nothing personal.
 - insight: The new, empowered belief the conversation arrived at, in 2 to 5 words, in the conversation's language. Calm and declarative, in the Ideal Self's voice. Not a question, not a teaser, not a confession. No names, places or private details.
-  Good: "Enough, as I am" · "Allowed to rest" · "Safe in my own skin" · "My pace is the right pace"
+  Good: "I am free" · "I enjoy my life" · "I love who I am" · "Perfect, as I am"
   Bad: "Why I can't trust my dad" · "You won't believe this" · "My panic attacks" · "Finding inner peace through self-care"
 - action: The one specific action the person committed to that is the most visual, or the most central to the close if none is visual. A short plain phrase. If no action was agreed, the everyday action that best expresses the insight.
 - scene: One or two sentences describing a single photograph of the Ideal Self doing their own version of that action in their everyday life: the setting, the light, what they are doing, the mood. Show the action, never the problem or the conflict behind it. No other identifiable people: anyone else involved is out of frame or out of focus. No readable text, screens with words, names or brands in the scene.`;

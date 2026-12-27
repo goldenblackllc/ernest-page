@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildMirrorSystemPrompt, buildMirrorNowBlock, pickNegativeInventory, type MirrorPromptConfig } from '../mirrorPrompt.js';
 import { buildSessionLogPrompt, SessionLogSchema } from '../sessionLogPrompt.js';
-import { REALITY_RULES } from '../../constants/realityRules.js';
+import { CORE_CHARACTERISTICS, REALITY_RULES } from '../../constants/realityRules.js';
 
 const config: MirrorPromptConfig = {
     bibleText: '## Style & Presence\n\nCalm.',
@@ -39,10 +39,14 @@ describe('buildMirrorSystemPrompt', () => {
         expect(prompt).not.toMatch(/Inner_World|Communication_Style|Social_Interaction|Bible JSON/);
     });
 
-    it('names the good it sees, with no neutral stop and no awareness as the gift', () => {
+    // Asked for before the new beliefs, the gift was always some form of "at least you know now" (owner, 2026-12-27)
+    it('looks for a practical gift once the new beliefs are in place, and says so when it does not see one', () => {
         const spine = prompt.replace(REALITY_RULES, '');
-        expect(spine).toContain('You can see it, so say it.');
-        expect(spine).toContain('Through the new belief, the same facts are good news');
+        const step3 = spine.slice(spine.indexOf('Step 3 — REFRAME'), spine.indexOf('Step 4 — THE ACTION LIST'));
+        expect(step3).toContain('THE GIFT: Through the new belief, the same facts are good news');
+        expect(step3).toContain('Look for the practical, physical benefit this exact circumstance brings them, and tell them before you go on to what to do.');
+        expect(step3).toContain('you do not know what it is, it is there, and it may reveal itself later.');
+        expect(spine.slice(0, spine.indexOf('Step 3 — REFRAME'))).not.toMatch(/\bgift/i);
         for (const text of ['Neutral is easier to reach', 'neutral props', 'where their focus has been', 'hold the possibility', 'This consciousness is the gift', 'discover the gift with you', 'bypasses the resistance', 'steering wheel']) {
             expect(spine).not.toContain(text);
         }
@@ -50,13 +54,45 @@ describe('buildMirrorSystemPrompt', () => {
 
     // "I am safe" passed a test written against what it isn't (beta, 2026-12-15)
     it('roots every fundamental belief in the self, and turns it into its most positive form', () => {
-        expect(prompt).toContain('A fundamental belief is entirely about the self (I am ___): it is complete with the person alone, and it means the same wherever they are and whoever is around.');
-        expect(prompt).toContain('It is the form of powerlessness active right now, one of the core characteristics denied (Reality Rule 25)');
+        expect(prompt).toContain('A fundamental belief is entirely about the self (I am ___): it is complete with the person alone, and beliefs about other people, situations, life or the world rest on it.');
+        expect(prompt).toContain('Each one is a form of powerlessness, one of the core characteristics denied (Reality Rule 25).');
         expect(prompt).toContain('the opinion is a decision the person is making right now, usually without noticing (Reality Rule 5)');
         expect(prompt).not.toContain('it is NOT fundamental');
         expect(prompt).not.toContain('Life is ___');
-        expect(prompt).toContain('name its empowered opposite in its most positive form (Reality Rule 25)');
+        expect(prompt).toContain('name its empowered opposite in its most positive form (Reality Rule 25): the belief beside it in that list. It says what they are, fully and already');
+        expect(prompt).toContain('When they have their own words for it, use theirs, in that same form.');
         expect(prompt).not.toContain('turned plainly positive');
+    });
+
+    // Left to find them alone, it stopped at beliefs about other people and circumstances (owner, 2026-12-27)
+    it('picks the roots from the list of what they deny, and never hints that the first thing said is one', () => {
+        const roots = prompt.slice(prompt.indexOf('Third movement — ROOTS'), prompt.indexOf('PHASE 2 — CLARITY'));
+        expect(CORE_CHARACTERISTICS).toHaveLength(8);
+        for (const { denial, belief } of CORE_CHARACTERISTICS) expect(roots).toContain(`\n- ${denial} → ${belief}\n`);
+        // Told that no wording here is to be used, it said "not enough as I am" instead (probe, 2026-12-27)
+        expect(roots).toContain('Hear which one it is, and call it by its name here, on both sides');
+        expect(prompt).toContain('The fundamental beliefs in ROOTS go by their names. Nothing else in these instructions is wording to use');
+        expect(roots).toContain('Identify every active one');
+        expect(roots).toContain('ask if it feels true, and wait for their answer');
+        for (const bias of ['already there in what they have said', 'collapse into the same', 'trace back to one belief', 'the same core misunderstanding']) {
+            expect(prompt).not.toContain(bias);
+        }
+    });
+
+    // Problems and wants had two separate paths, and most sessions bring both (owner, 2026-12-27)
+    it('takes problems and wants through one order: roots, wants, one group of beliefs, feeling, thoughts, actions', () => {
+        const order = ['Second movement — MAPPING', 'Third movement — ROOTS', 'THEIR WANTS: If they named things they want, go back to them now, all of them together, and ask how they would feel if they had them.', 'THEIR ROOTS: For each fundamental belief', 'Then present the full set', 'Step 2 — EMBODY', 'Step 3 — REFRAME', 'Step 4 — THE ACTION LIST', 'Step 5 — THE CLOSE'].map((text) => prompt.indexOf(text));
+        expect(order).not.toContain(-1);
+        expect(order).toEqual([...order].sort((a, b) => a - b));
+        expect(prompt).toContain('The wants wait for DEPARTURE Step 1, after the roots.');
+        expect(prompt).toContain('WANTS AND NOTHING NEGATIVE: They are looking forward');
+        expect(prompt).not.toMatch(/STATE [ABC]\b|which state is PRIMARY/);
+    });
+
+    it('teaches how it works, so they can do it on their own', () => {
+        expect(prompt).toContain('They are not secret: teach them as you go, in your own words');
+        expect(prompt).toContain('Let them know how much this matters and why, in your own words, so they give it everything and can do it on their own.');
+        expect(prompt).not.toMatch(/Never name the method|private map/);
     });
 
     it('relabels their circumstances from the new belief, and shows them how it sees it', () => {
@@ -169,24 +205,31 @@ describe('ways in', () => {
     // Rotating the ways in pushed feeling out: actions came before it in every Dec 4–15 session (owner, 2026-12-15)
     it('starts with the feeling every time, and opens the other ways in only as doors into it', () => {
         const step2 = prompt.slice(prompt.indexOf('Step 2 — EMBODY'), prompt.indexOf('Step 3 — REFRAME'));
-        expect(step2).toContain('Step 2 — EMBODY THE NEW BELIEFS: This step matters. Give it all the time it needs.');
-        expect(step2).toContain('FEEL IT FIRST: The person feels the new belief first, fully, as already true right now.');
-        expect(step2).toContain('so the feeling comes before anything they will do. Start with FEEL IT NOW. When the feeling is slow to come, the other ways in below are doors into the same feeling');
+        expect(step2).toContain('Step 2 — EMBODY THE NEW BELIEFS: This is the heart of the session. The change happens here, in the feeling, and everything after it grows out of it. Give it all the time it needs.');
+        expect(step2).toContain('FEEL IT FIRST: The person feels the new beliefs first, fully, as already true right now.');
+        expect(step2).toContain('so the feeling comes before anything they will do.');
+        expect(step2).toContain('Start with FEEL IT NOW. When the feeling is slow to come, the other ways in below are doors into the same feeling');
         expect(step2).toContain('Whichever door opens, come back to the feeling and let it grow.');
         for (const door of ['PREFERRED-YOU REPLAY', 'ROLE MODEL', 'ADVICE TO OTHERS', 'ACT AS IF']) {
             expect(step2.indexOf(door)).toBeGreaterThan(step2.indexOf('FEEL IT NOW:'));
         }
-        for (const gone of ['CHOOSE THE WAY IN', 'least recently', 'the default', 'TWO SETS OF ACTIONS', 'Do not rush']) {
-            expect(step2).not.toContain(gone);
+        for (const gone of ['CHOOSE THE WAY IN', 'least recently', 'the default', 'TWO SETS OF ACTIONS', 'Do not rush', 'for a moment', 'is enough']) {
+            expect(step2.replace(/EXCITEMENT SCAN:.*/, '')).not.toContain(gone);
         }
     });
 
-    // The body was off limits since Aug 21; whether to go there is the character's call (owner, 2026-12-15)
-    it('lets the feeling fill them before any picture of what they do, and leaves the body to the character', () => {
+    // 28 of the 34 times it asked for a feeling, it asked about shoulders, chest and breath (beta, 2026-12-16 to 27)
+    it('asks for the emotion itself, and lets the body follow', () => {
+        const feelItNow = prompt.slice(prompt.indexOf('FEEL IT NOW:'), prompt.indexOf('PREFERRED-YOU REPLAY'));
+        expect(feelItNow).toContain('Ask for the emotion itself, as deep as it goes, through the whole of them at once. The body follows, because it expresses the emotion');
+        expect(prompt).toContain('Help them stay with the emotion itself and describe it');
+        expect(prompt).not.toMatch(/sensation/i);
+    });
+
+    it('lets the feeling fill them before any picture of what they do', () => {
         expect(prompt).toContain('The feeling leads: feel → thoughts arrive → ideas for action emerge.');
         expect(prompt).toContain('Give the feeling as many turns as it takes to fill them. Once it does, help the thoughts emerge: from inside that feeling, they see themselves doing something');
         expect(prompt).toContain('If no picture comes, they stay with the feeling; the ideas come from it.');
-        expect(prompt).not.toMatch(/body sensations|every cell/i);
     });
 
     // As a way in, the lamp had the character make the wish for them (beta, 2026-11-11)
@@ -206,9 +249,11 @@ describe('ways in', () => {
         expect(prompt).not.toMatch(/fallback/i);
     });
 
-    it('skips feel it now when the want is itself a feeling', () => {
-        expect(prompt).toContain('When the want is itself a feeling');
-        expect(prompt).toContain('skip FEEL IT NOW');
+    // Told to skip it, the character said a feeling can't be felt by going for it (beta, 2026-12-24)
+    it('has them imagine feeling it when the want is itself a feeling', () => {
+        expect(prompt).toContain('A want that is already a feeling, like being happy or enjoying life, joins the group as it is.');
+        expect(prompt).toContain('they need no reason to feel happy or excited, only to imagine feeling it and let it grow.');
+        expect(prompt).not.toMatch(/skip FEEL IT NOW|goes in a circle/);
     });
 
     // The brakes let the character drop the feeling after one "No" (beta, 2026-11-11)
@@ -233,6 +278,18 @@ describe('ways in', () => {
     it('counts only actions that express the new belief, and reads no pull as a sign of tactics', () => {
         expect(prompt).toContain('would do for its own sake, not a way to manage the old feeling');
         expect(prompt).toContain('If none of them pull at them');
+    });
+
+    // It handed down the actions; what it would do itself is wanted, and the choice is theirs (owner, 2026-12-27)
+    it('says what it would do in their place first, then asks what they would do from the feeling', () => {
+        const step4 = prompt.slice(prompt.indexOf('Step 4 — THE ACTION LIST'), prompt.indexOf('Step 5 — THE CLOSE'));
+        expect(step4).toContain('what to do is theirs to decide.');
+        const goesFirst = step4.indexOf('You go first: say what you would do in their shoes, two or three concrete actions');
+        const turnsOver = step4.indexOf('Then turn it over to them: feeling the way they feel now, what would they do?');
+        expect(goesFirst).toBeGreaterThan(-1);
+        expect(turnsOver).toBeGreaterThan(goesFirst);
+        expect(step4).toContain('stay with their idea, and help them find what someone would see them do.');
+        expect(step4).not.toMatch(/not optional|does not create lasting change/);
     });
 
     it('offers options and lets them choose', () => {
@@ -292,17 +349,25 @@ describe('the Reality Rules', () => {
         expect(REALITY_RULES).toMatch(/^23\. .*Once the character has decided who it is, it relabels each circumstance from the perspective of that decision\.$/m);
     });
 
-    it('makes the gift something good the character can name now', () => {
-        expect(REALITY_RULES).toContain('something specifically good for them, in their life as it is');
-        expect(REALITY_RULES).not.toContain('not yet revealed');
+    // An obvious real benefit, never words to placate; not seeing it yet is fine to say (owner, 2026-12-27)
+    it('makes the gift a practical benefit, seen through the positive belief, and honest when it is not seen yet', () => {
+        expect(REALITY_RULES).toMatch(/^11\. .*a practical, physical benefit that anyone could point to, as real and as obvious as the circumstance itself/m);
+        expect(REALITY_RULES).toContain('The gift is seen through the positive belief.');
+        expect(REALITY_RULES).toContain('the character says plainly that it does not know yet what the gift is, and that it may reveal itself later.');
     });
 
     // "They are secure" turned a belief about life into "I am secure" (beta, 2026-11-11)
     it('lists the core characteristics without "secure"', () => {
         const core = REALITY_RULES.slice(REALITY_RULES.indexOf('CORE CHARACTERISTICS'));
-        expect(core).toContain('They are powerful.');
-        expect(core).toContain('They enjoy life.');
-        expect(core).toContain('They deserve to exist, simply because they exist.');
-        expect(core).not.toMatch(/secure|being alive/);
+        expect(core).toContain('1. They are powerful: they create their reality.');
+        expect(core).toContain('3. They enjoy life.');
+        expect(core).toContain('6. They deserve to exist, simply because they exist.');
+        expect(core).toContain('8. They are abundant.');
+        expect(core).not.toMatch(/secure|being alive|safe|enough/);
+    });
+
+    // The Bible is compiled from the rules, so the character never reads what it isn't
+    it('keeps the denials out of the rules', () => {
+        for (const { denial } of CORE_CHARACTERISTICS) expect(REALITY_RULES).not.toContain(denial);
     });
 });

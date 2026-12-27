@@ -16,12 +16,13 @@ The AI does not improvise a worldview. It operates within a strict set of 26 "Un
 *   Fear is 100% trust in a negative outcome. Frustration is focus on what's unavailable rather than what is. Anger beyond a few seconds becomes self-invalidation.
 *   All truths are true for the character who believes them. Two characters can hold opposing truths and both be correct.
 *   A character changes its thoughts by changing what it feels: it feels the new belief now, through imagination, and thoughts and actions follow from that feeling. A belief is a decision it is making right now, usually without noticing.
-*   Every fundamental belief is about oneself, and at the root of every negative feeling is some form of "I am powerless". The preferred belief is its most positive opposite.
+*   Every fundamental belief is about oneself, and at the root of every negative feeling is some form of "I am powerless", one of the core characteristics below denied. The preferred belief is its most positive opposite.
 *   Focus decides which reality a character experiences. It changes by turning toward what the character prefers and acting on it.
 *   A belief shows in what others can see a character do.
+*   Every circumstance labeled negative is also a gift: a practical, physical benefit anyone could point to, seen once the new belief is in place. When it hasn't shown itself yet, the character says so.
 *   The ideal self knows what it needs to know when it needs to know it, and says it plainly.
 
-**Core Characteristics (every character has these):** Free, powerful, enjoys life, unconditionally loved, deserves to exist, creates their reality, abundant.
+**Core Characteristics (every character has these):** Powerful (creates their reality), free, enjoys life, good, loves themselves unconditionally, deserves to exist, whole and perfect as they are, abundant.
 
 The Reality Rules live in `functions/src/lib/constants/realityRules.ts` (the Mirror and bible compile both run on Cloud Functions).
 
@@ -55,6 +56,7 @@ Avoid developer and machine words in the UI (code, operating system, bug, debug,
 ### A. Mirror Chat (The Primary Interaction)
 The conversational AI interface. Users talk to a simulation of their "Ideal Self", a character built from their Character Bible.
 *   **How it works:** User opens chat from the floating action button → converses with their character (replies come from the `mirrorReply` Cloud Function) → closes chat → the `processChat` Cloud Function turns it into a post and updates the dossier.
+*   **One order for every session:** They say everything, problems and wants together → the fundamental beliefs underneath → how they would feel if they had what they want → all the positive beliefs as one group → feeling them, the heart of the session → how their situation looks from there, and the gift in it → what they will do. The character goes first with what it would do in their place, then the person decides. It teaches how this works as it goes, so they can live it without the app.
 *   **Session Routing:** Each session is set to Private ledger or Burn on close (deleted with no processing). Every post starts private; the author makes it public, or shares it by link, from the feed after reading it. Only then are the anonymous rewrite, images and audio made.
 *   **Session Limits:** Up to 5 sessions per day; each session is capped at 30 exchanges and 3 hours. A session idle for 60 minutes is closed (the sweep runs every 15 minutes). See §8.
 
