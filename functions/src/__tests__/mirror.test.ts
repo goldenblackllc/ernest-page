@@ -252,7 +252,7 @@ describe('mirrorReply opening: who they are deciding to be', () => {
             expect(prompt).not.toContain('WHO THEY DECIDED TO BE');
             expect(prompt).not.toContain('I am a gentleman, a father, and retired.');
             expect(prompt).not.toMatch(/fold it in|Give the offer a turn|Dream button/);
-            expect(prompt).toContain('see the belief behind it, decide who they prefer to be, feel that now, and turn it into something they will do.');
+            expect(prompt).toContain('see the belief behind it, decide who they prefer to be, feel that now, all the way, and let what they will do grow out of that feeling.');
         }
     });
 
@@ -263,6 +263,13 @@ describe('mirrorReply opening: who they are deciding to be', () => {
         expect(prompt).toContain('a belief they are deciding right now, usually without noticing, that in some form says they are powerless');
         expect(prompt).toContain('circumstances follow decisions, and the difference is not proof that they are not you.');
         expect(prompt).not.toMatch(/never took on|an old belief|leftover results/);
+    });
+
+    // Knowing how it works is how it becomes a habit they have without the app (owner, 2026-12-27)
+    it('is there to teach how it works, and says what it would do', async () => {
+        const prompt = await system();
+        expect(prompt).toContain('So you teach them how it works as you go');
+        expect(prompt).toContain('what it means, how it serves them, what you would do — you say.');
     });
 
     // The way in was shown only so the character could rotate it, which kept feeling first from leading (owner, 2026-12-15)
