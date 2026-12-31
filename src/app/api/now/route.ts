@@ -15,10 +15,10 @@ export async function POST(req: Request) {
 
     try {
         const body = await req.json().catch(() => null);
-        const picked = commitment(body?.options, body?.action);
-        if (!picked) return Response.json({ error: "Pick one of your options" }, { status: 400 });
+        const action = commitment(body?.options, body?.action);
+        if (!action) return Response.json({ error: "Pick one of your options" }, { status: 400 });
         await db.collection("users").doc(uid).set(
-            { now: { underway: { ...picked, started_at: FieldValue.serverTimestamp() } } },
+            { now: { underway: { action, started_at: FieldValue.serverTimestamp() } } },
             { merge: true },
         );
         return Response.json({ ok: true });

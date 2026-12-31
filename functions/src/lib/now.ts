@@ -5,11 +5,10 @@
  * and that becomes a post only they ever see, in their own feed. Nothing from
  * sessions or from My Actions comes into Now, and the character never sees it.
  *
- * `users/{uid}.now.underway` is the action in progress and the list it was picked
- * from, so Next can bring back the rest. `users/{uid}.now.polish` is the person's
- * last Polish choice. The posts are in `users/{uid}/now_posts`, apart from session
- * posts, so nothing can publish one. Only the server writes any of it; the
- * polishNowPost function adds the polished text.
+ * `users/{uid}.now.underway` is the action in progress. `users/{uid}.now.polish` is
+ * the person's last Polish choice. The posts are in `users/{uid}/now_posts`, apart
+ * from session posts, so nothing can publish one. Only the server writes any of it;
+ * the polishNowPost function adds the polished text.
  *
  * Pure, no imports; shared with the website (Now sheets, /api/now, the feed).
  */
@@ -29,10 +28,8 @@ export type NowState<Time = unknown> = {
 };
 
 export type NowUnderway<Time = unknown> = {
-    /** The option picked, as written; the post's title. */
+    /** The option picked, as written; the post's title unless they reword it in Finish. */
     action: string;
-    /** Every option on the list, the picked one included. */
-    options: string[];
     /** When they tapped Commit. */
     started_at: Time;
 };
@@ -56,14 +53,18 @@ export type NowPostDoc<Time = unknown> = {
 
 const tidy = (text: string) => text.replace(/\s+/g, ' ').trim();
 
+/** An action as typed: spaces tidied and cut to MAX_OPTION_LENGTH; empty for anything but text. */
+export function cleanAction(text: unknown): string {
+    return typeof text === 'string' ? tidy(text).slice(0, MAX_OPTION_LENGTH).trim() : '';
+}
+
 /** The options as typed: blanks and repeats dropped, each cut to MAX_OPTION_LENGTH, at most MAX_OPTIONS. */
 export function cleanOptions(options: unknown): string[] {
     if (!Array.isArray(options)) return [];
     const seen = new Set<string>();
     const out: string[] = [];
     for (const option of options) {
-        if (typeof option !== 'string') continue;
-        const text = tidy(option).slice(0, MAX_OPTION_LENGTH).trim();
+        const text = cleanAction(option);
         if (!text || seen.has(text.toLowerCase())) continue;
         seen.add(text.toLowerCase());
         out.push(text);
@@ -72,17 +73,11 @@ export function cleanOptions(options: unknown): string[] {
     return out;
 }
 
-/** What they commit to: the picked option and the list it came from, or null when the pick isn't on the list. */
-export function commitment(options: unknown, action: unknown): { action: string; options: string[] } | null {
+/** What they commit to: the picked option, as written on the list, or null when the pick isn't on it. */
+export function commitment(options: unknown, action: unknown): string | null {
     const list = cleanOptions(options);
-    const picked = typeof action === 'string' ? tidy(action).slice(0, MAX_OPTION_LENGTH).trim().toLowerCase() : '';
-    const match = picked && list.find(o => o.toLowerCase() === picked);
-    return match ? { action: match, options: list } : null;
-}
-
-/** The options Next brings back: the list without the one just done. */
-export function remainingOptions(options: string[], action: string): string[] {
-    return options.filter(o => o.toLowerCase() !== action.toLowerCase());
+    const picked = cleanAction(action).toLowerCase();
+    return (picked && list.find(o => o.toLowerCase() === picked)) || null;
 }
 
 /**

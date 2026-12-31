@@ -1,9 +1,22 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
-    cleanOptions, cleanText, commitment, remainingOptions, shownMinutes, shownText,
+    cleanAction, cleanOptions, cleanText, commitment, shownMinutes, shownText,
     MAX_OPTIONS, MAX_OPTION_LENGTH, MAX_TEXT_LENGTH, MAX_SHOWN_MINUTES,
 } from '../now.js';
+
+describe('cleanAction', () => {
+    it('tidies the spaces and cuts to MAX_OPTION_LENGTH', () => {
+        expect(cleanAction('  Walk   the lake ')).toBe('Walk the lake');
+        expect(cleanAction('x'.repeat(MAX_OPTION_LENGTH + 20))).toHaveLength(MAX_OPTION_LENGTH);
+    });
+
+    it('is empty for blanks and for anything but text', () => {
+        expect(cleanAction('   ')).toBe('');
+        expect(cleanAction(null)).toBe('');
+        expect(cleanAction(7)).toBe('');
+    });
+});
 
 describe('cleanOptions', () => {
     it('keeps the options as typed, without blanks, repeats or extra spaces', () => {
@@ -26,7 +39,7 @@ describe('cleanOptions', () => {
 
 describe('commitment', () => {
     it('commits to the picked option, as written on the list', () => {
-        expect(commitment(['Walk', 'Answer emails'], ' walk ')).toEqual({ action: 'Walk', options: ['Walk', 'Answer emails'] });
+        expect(commitment(['Walk', 'Answer emails'], ' walk ')).toBe('Walk');
     });
 
     it('refuses a pick that is not on the list', () => {
@@ -34,12 +47,6 @@ describe('commitment', () => {
         expect(commitment(['Walk'], '')).toBeNull();
         expect(commitment([], 'Walk')).toBeNull();
         expect(commitment(['Walk'], 7)).toBeNull();
-    });
-});
-
-describe('remainingOptions', () => {
-    it('brings back every option but the one just done', () => {
-        expect(remainingOptions(['Walk', 'Answer emails', 'Clean the kitchen'], 'walk')).toEqual(['Answer emails', 'Clean the kitchen']);
     });
 });
 

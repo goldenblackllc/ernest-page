@@ -16,7 +16,6 @@ const user = { uid: "u1" } as User;
 const NOW = Date.UTC(2026, 10, 10, 16, 0);
 const underway = {
     action: "Walk the lake",
-    options: ["Walk the lake", "Call Mom", "Write"],
     started_at: Timestamp.fromMillis(NOW - 25 * 60_000),
 };
 const idle: CharacterProfile = { uid: "u1" };
@@ -31,6 +30,7 @@ const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json
 const openPill = () => fireEvent.click(screen.getByRole("button", { name: "Now" }));
 const drawer = () => screen.queryByRole("dialog", { name: "Now" });
 const note = () => screen.getByLabelText("What happened? Anything unexpected?");
+const title = () => screen.getByRole("textbox", { name: "Action" });
 const typeOption = (number: number, text: string) =>
     fireEvent.change(screen.getByRole("textbox", { name: `Option ${number}` }), { target: { value: text } });
 const options = () => screen.getAllByRole("textbox").map((el) => (el as HTMLInputElement).value);
@@ -55,18 +55,26 @@ describe("Now: Take action", () => {
         expect(options()).toEqual([""]);
     });
 
-    it("asks for a list, then a pick, before committing", () => {
+    it("asks for a list before committing", () => {
         render(<NowPill user={user} profile={idle} />);
         openPill();
         fireEvent.click(screen.getByRole("button", { name: "Commit" }));
         expect(screen.getByRole("alert")).toHaveTextContent("List an option first.");
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
 
+    // The owner, 2026-12-15: with no pick, Commit takes the first option
+    it("commits to the first option when none is picked", async () => {
+        fetchMock.mockResolvedValue(reply({ ok: true }));
+        render(<NowPill user={user} profile={idle} />);
+        openPill();
         typeOption(1, "Walk the lake");
         typeOption(2, "Call Mom");
         expect(options()).toEqual(["Walk the lake", "Call Mom", ""]);
         fireEvent.click(screen.getByRole("button", { name: "Commit" }));
-        expect(screen.getByRole("alert")).toHaveTextContent("Pick one first.");
-        expect(fetchMock).not.toHaveBeenCalled();
+
+        await waitFor(() => expect(drawer()).not.toBeInTheDocument());
+        expect(fetchMock.mock.calls[0][2]?.body).toBe(JSON.stringify({ options: ["Walk the lake", "Call Mom"], action: "Walk the lake" }));
     });
 
     it("commits to the picked option and closes", async () => {
@@ -101,14 +109,16 @@ describe("Now: Finish", () => {
     it("opens Finish while an action is underway, with Polish as last time", () => {
         render(<NowPill user={user} profile={busy} />);
         openPill();
-        expect(screen.getByRole("heading", { name: "Walk the lake 25 min" })).toBeInTheDocument();
+        expect(title()).toHaveValue("Walk the lake");
+        expect(screen.getByText("25 min")).toBeInTheDocument();
         expect(screen.getByRole("checkbox", { name: /Polish/ })).toBeChecked();
     });
 
-    it("posts what happened, then Next brings back the options not picked", async () => {
+    // The owner, 2026-11-11 and 2026-12-15: Done goes straight to an empty list, not the options left from last time
+    it("posts what happened, then goes straight to an empty Take action", async () => {
         const posted = vi.fn();
         window.addEventListener(NOW_POSTED_EVENT, posted);
-        fetchMock.mockResolvedValue(reply({ post, remaining: ["Call Mom", "Write"] }));
+        fetchMock.mockResolvedValue(reply({ post }));
         render(<NowPill user={user} profile={busy} />);
         openPill();
         fireEvent.change(note(), { target: { value: "Saw a heron." } });
@@ -119,22 +129,37 @@ describe("Now: Finish", () => {
         expect(path).toBe("/api/now/posts");
         expect((init?.body as FormData).get("text")).toBe("Saw a heron.");
         expect((init?.body as FormData).get("polish")).toBe("true");
+        expect((init?.body as FormData).has("action")).toBe(false);
         expect(posted.mock.calls[0][0].detail).toEqual(post);
         window.removeEventListener(NOW_POSTED_EVENT, posted);
 
-        fireEvent.click(screen.getByRole("button", { name: "Next" }));
         expect(screen.getByRole("heading", { name: "Take action" })).toBeInTheDocument();
-        expect(options()).toEqual(["Call Mom", "Write", ""]);
+        expect(options()).toEqual([""]);
+        expect(screen.getByRole("textbox", { name: "Option 1" })).toHaveFocus();
+        expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
+    });
+
+    it("posts the title as the person reworded it", async () => {
+        fetchMock.mockResolvedValue(reply({ post }));
+        render(<NowPill user={user} profile={busy} />);
+        openPill();
+        fireEvent.change(title(), { target: { value: "Walked the whole lake" } });
+        fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+        await screen.findByRole("status");
+        expect((fetchMock.mock.calls[0][2]?.body as FormData).get("action")).toBe("Walked the whole lake");
     });
 
     it("keeps what was written when the sheet is closed", () => {
         render(<NowPill user={user} profile={busy} />);
         openPill();
+        fireEvent.change(title(), { target: { value: "Walk half the lake" } });
         fireEvent.change(note(), { target: { value: "Halfway round." } });
         fireEvent.click(screen.getByRole("button", { name: "Close" }));
         expect(drawer()).not.toBeInTheDocument();
 
         openPill();
+        expect(title()).toHaveValue("Walk half the lake");
         expect(note()).toHaveValue("Halfway round.");
     });
 

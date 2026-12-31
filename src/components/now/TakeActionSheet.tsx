@@ -2,41 +2,36 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import type { User } from "firebase/auth";
 import { authFetch } from "@/lib/auth/authFetch";
 import { cn } from "@/lib/utils/cn";
 import { cleanOptions, MAX_OPTIONS, MAX_OPTION_LENGTH } from "@functions/lib/now";
 
-/** The typed options, with one empty row at the end to add another (until the list is full). */
-function withEmptyRow(options: string[]): string[] {
-    const typed = options.filter((o) => o.trim());
-    return typed.length < MAX_OPTIONS ? [...typed, ""] : typed;
-}
-
 /**
  * Take action: the person lists the options they have right now, a word or two
- * each, picks the one with the most pull and commits to it. With a single option
- * there is nothing to pick, so Commit takes it.
+ * each, picks the one with the most pull and commits to it. With no pick, Commit
+ * takes the first. The list starts empty every time, right after a post too.
  */
-export function TakeActionSheet({ user, startWith, onCommitted, onClose }: {
+export function TakeActionSheet({ user, justPosted, onCommitted, onClose }: {
     user: User;
-    /** Options to start the list with: the ones not picked last time, after Next. */
-    startWith: string[];
+    /** It opened straight after Done, so it says the post was saved. */
+    justPosted: boolean;
     onCommitted: () => void;
     onClose: () => void;
 }) {
     const t = useTranslations("now");
-    const [options, setOptions] = useState(() => withEmptyRow(startWith));
+    // One empty row to type in; a new one appears as the last fills up (until the list is full)
+    const [options, setOptions] = useState([""]);
     const [picked, setPicked] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const inputs = useRef<(HTMLInputElement | null)[]>([]);
 
-    // A fresh list starts with the keyboard up, ready to type
+    // The list starts with the keyboard up, ready to type
     useEffect(() => {
-        if (startWith.length === 0) inputs.current[0]?.focus();
-    }, [startWith.length]);
+        inputs.current[0]?.focus();
+    }, []);
 
     const isPicked = (option: string) => !!picked && !!option.trim() && option.trim().toLowerCase() === picked.toLowerCase();
 
@@ -56,9 +51,8 @@ export function TakeActionSheet({ user, startWith, onCommitted, onClose }: {
 
     const commit = async () => {
         const list = cleanOptions(options);
-        const choice = list.length === 1 ? list[0] : list.find((o) => o.toLowerCase() === picked?.toLowerCase());
         if (list.length === 0) return setError(t("listFirst"));
-        if (!choice) return setError(t("pickOne"));
+        const choice = list.find((o) => o.toLowerCase() === picked?.toLowerCase()) ?? list[0];
         setSaving(true);
         setError(null);
         try {
@@ -84,6 +78,12 @@ export function TakeActionSheet({ user, startWith, onCommitted, onClose }: {
                     <X className="h-5 w-5" />
                 </button>
             </div>
+            {justPosted && (
+                <p role="status" className="mt-1 flex items-center gap-1.5 text-xs font-bold text-emerald-400">
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+                    {t("posted")}
+                </p>
+            )}
             <p className="mt-0.5 text-xs text-zinc-400">{t("takeActionHint")}</p>
 
             <div role="radiogroup" aria-label={t("takeAction")} className="mt-2">
