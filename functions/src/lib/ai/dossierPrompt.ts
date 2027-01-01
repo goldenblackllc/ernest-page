@@ -3,12 +3,11 @@
  * The header line (date + session count) is written by the caller, not the model.
  */
 
-export const DOSSIER_WORD_LIMIT = 2500;
+export const DOSSIER_WORD_LIMIT = 2250;
 
 const SECTION_BUDGETS = `Word budget per section (maximums, not targets — shorter is fine):
 - PROFILE: 330
 - KEY PEOPLE: 580
-- BACKSTORY: 250
 - WANTS & DESIRES: 330
 - IMPORTANT DATES: 170
 - ROUTINES & HABITS: 250
@@ -23,17 +22,14 @@ Decide what stays by how important a fact is to the person's life, not by whethe
 - RIGHT NOW items expire by date (see that section).
 Move things between sections as they change:
 - A RIGHT NOW item that keeps coming up for weeks becomes part of the stable sections.
-- Something finished or in the past shrinks to one short BACKSTORY line or is dropped.
+- Something finished is dropped. What it left that is still true today stays, written as a present fact in its section: a business they founded, a degree they hold, a marriage.
 - Wants that were fulfilled and dates that have passed are removed.`;
 
 const SECTIONS = `═══ PROFILE ═══
-Who they are right now: gender, age, location, living situation, occupation, employer, businesses owned, relationship status, life stage.
+Who they are right now: gender, age, location, living situation, education, occupation, employer, businesses owned, relationship status, life stage.
 
 ═══ KEY PEOPLE ═══
 The person keeps their own list of the people in their life, so do not write full profiles here. For each person: name and relationship in a few words, plus what is currently going on with them from conversations (school, work, health, plans). Leave out their tastes, hobbies, and personality — the person's own list covers those. Include pets.
-
-═══ BACKSTORY ═══
-Plain facts about where they came from: where they grew up, education, career history, past relationships, major moves and life events. Facts only — no interpretation of how the past shaped them.
 
 ═══ WANTS & DESIRES ═══
 What the user has said they want — big or small, near or far.
@@ -70,6 +66,7 @@ WHAT COUNTS AS A FACT:
 - Only things the USER explicitly said about their own life: people, places, work, businesses, living situation, health, plans, wants, habits, preferences, and concrete events.
 - Do NOT include the ideal self's analysis, opinions, reframes, or observations about the person.
 - Do NOT include limiting beliefs, emotional patterns, "core issues", resolutions, or commentary about the conversation itself.
+- Who they decided to be, including any "I am" statement or affirmation from the session, belongs in their identity, which they write themselves, rather than in the dossier.
 - If in doubt, ask: "Did the user tell me this about themselves?" If not, it does not belong.
 
 ${KEEPING_RULES}
@@ -77,7 +74,7 @@ ${KEEPING_RULES}
 REWRITE RULES:
 - Produce a COMPLETE REWRITE of the dossier as one coherent whole, not an append. Your output replaces the current dossier entirely.
 - ${SECTION_BUDGETS}
-- Use ONLY the eight sections below, in this order. Do not add, rename, or merge sections. Remove any other section found in the current dossier.
+- Use ONLY the seven sections below, in this order. Do not add, rename, or merge sections. Remove any other section found in the current dossier.
 - Do NOT write a title or header line above the first section — it is added automatically.
 - When a date is mentioned relative to today ("this Friday", "next February"), resolve it to a full date using today's date.
 - Write in a plain, factual tone. Stick to what is known. Do not speculate.
@@ -87,5 +84,5 @@ ${SECTIONS}
 CHAT TRANSCRIPT:
 ${transcript}
 
-Output the complete updated dossier (the eight sections) as plain text.`;
+Output the complete updated dossier (the seven sections) as plain text.`;
 }

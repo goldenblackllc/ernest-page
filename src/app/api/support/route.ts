@@ -97,7 +97,7 @@ export async function POST(req: Request) {
             fallbackModelId: LIVE_FALLBACK,
             system: SUPPORT_SYSTEM_PROMPT,
             messages,
-            abortSignal: AbortSignal.timeout(120_000), // max effort; the fallback gets another 150s
+            abortSignal: AbortSignal.timeout(120_000), // the fallback gets another 150s
         });
 
         return Response.json({ response: result.text });

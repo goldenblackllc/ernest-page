@@ -1,6 +1,6 @@
 import { anthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
-import { generateObject, generateText, jsonSchema as createJsonSchema, type GenerateObjectResult, type JSONSchema7, type ModelMessage } from 'ai';
+import { generateObject, generateText, jsonSchema as createJsonSchema, type FinishReason, type GenerateObjectResult, type JSONSchema7, type ModelMessage } from 'ai';
 import type { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 
@@ -11,19 +11,19 @@ const google = createGoogleGenerativeAI({
     apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GOOGLE_API_KEY,
 });
 
-export const OPUS_MODEL = 'claude-opus-5-5'; // Every Claude call
+export const OPUS_MODEL = 'claude-opus-5-6'; // Every Claude call
 
 /**
  * Backup model for live calls only (Mirror chat, support chat), where a user is
  * waiting. Background work has no fallback: it fails and its job retries.
  */
-export const LIVE_FALLBACK = 'claude-opus-5';
+export const LIVE_FALLBACK = 'claude-opus-5-5';
 
 /**
- * Every Claude call runs at 'high' effort. Opus 5.5 always thinks (it can't be
- * disabled) and defaults to 'medium'. 'max' was tried and thought ~75x longer
- * for the same answer (Phase 1: 28s at high, 9.5 min at max), so don't use it
- * without measuring that high falls short.
+ * Every Claude call runs at 'high' effort. Opus always thinks (it can't be
+ * disabled) and defaults to 'medium'. 'max' was tried on Opus 5.5 and thought
+ * ~75x longer for the same answer (Phase 1: 28s at high, 9.5 min at max), so
+ * don't use it without measuring that high falls short.
  */
 export const EFFORT = 'high';
 
@@ -63,11 +63,21 @@ type FallbackOptions = {
     | { messages: ModelMessage[]; prompt?: never }
 );
 
-function withMaxEffort(providerOptions: ProviderOptions): ProviderOptions {
+function withEffort(providerOptions: ProviderOptions): ProviderOptions {
     return {
         ...providerOptions,
         anthropic: { ...providerOptions?.anthropic, effort: EFFORT },
     };
+}
+
+/**
+ * Only a finished answer is used. A declined one ('content-filter') can be empty
+ * or cut off, and a structured one that doesn't match its schema ('other', new
+ * with Opus 5.6) would otherwise pass as valid.
+ */
+function requireFinished<RESULT extends { finishReason: FinishReason }>(result: RESULT): RESULT {
+    if (result.finishReason !== 'stop') throw new Error(`The model did not finish its answer (${result.finishReason})`);
+    return result;
 }
 
 /** Generate a structured object. Falls back to `fallbackModelId` only when one is given (live calls). */
@@ -77,29 +87,29 @@ export async function generateWithFallback<SCHEMA extends z.ZodTypeAny>(
     const primary = options.primaryModelId || OPUS_MODEL;
     const { primaryModelId, fallbackModelId, abortSignal, schema, ...aiOptions } = options;
     const fixedSchema = fixSchema(schema);
-    const providerOptions = withMaxEffort(aiOptions.providerOptions);
+    const providerOptions = withEffort(aiOptions.providerOptions);
 
     try {
         console.log(`Attempting generation with primary model (${primary})...`);
-        return await generateObject({
+        return requireFinished(await generateObject({
             ...aiOptions,
             schema: fixedSchema,
             providerOptions,
             ...(abortSignal && { abortSignal }),
             model: getProviderModel(primary),
             allowSystemInMessages: true,
-        });
+        }));
     } catch (error) {
         if (!fallbackModelId) throw error;
         console.warn(`Primary model failed. Falling back to ${fallbackModelId}. Error: `, error instanceof Error ? error.message : error);
-        return await generateObject({
+        return requireFinished(await generateObject({
             ...aiOptions,
             schema: fixedSchema,
             providerOptions,
             abortSignal: AbortSignal.timeout(150_000),
             model: getProviderModel(fallbackModelId),
             allowSystemInMessages: true,
-        });
+        }));
     }
 }
 
@@ -107,26 +117,26 @@ export async function generateWithFallback<SCHEMA extends z.ZodTypeAny>(
 export async function generateTextWithFallback(options: FallbackOptions) {
     const primary = options.primaryModelId || OPUS_MODEL;
     const { primaryModelId, fallbackModelId, abortSignal, ...aiOptions } = options;
-    const providerOptions = withMaxEffort(aiOptions.providerOptions);
+    const providerOptions = withEffort(aiOptions.providerOptions);
 
     try {
         console.log(`Attempting text generation with primary model (${primary})...`);
-        return await generateText({
+        return requireFinished(await generateText({
             ...aiOptions,
             providerOptions,
             ...(abortSignal && { abortSignal }),
             model: getProviderModel(primary),
             allowSystemInMessages: true,
-        });
+        }));
     } catch (error) {
         if (!fallbackModelId) throw error;
         console.warn(`Primary model failed. Falling back to ${fallbackModelId}. Error: `, error instanceof Error ? error.message : error);
-        return await generateText({
+        return requireFinished(await generateText({
             ...aiOptions,
             providerOptions,
             abortSignal: AbortSignal.timeout(150_000),
             model: getProviderModel(fallbackModelId),
             allowSystemInMessages: true,
-        });
+        }));
     }
 }
