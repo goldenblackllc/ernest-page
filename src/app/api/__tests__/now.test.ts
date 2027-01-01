@@ -30,8 +30,9 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
 const json = (handler: (req: Request) => Promise<Response>, method: string, body?: unknown, url = "http://localhost/api/now") =>
     handler(makeRequest(url, { method, token: VALID_TOKEN, body }));
 
-function finishWith({ text, polish, photo }: { text?: string; polish?: boolean; photo?: Blob }) {
+function finishWith({ action, text, polish, photo }: { action?: string; text?: string; polish?: boolean; photo?: Blob }) {
     const form = new FormData();
+    if (action !== undefined) form.set("action", action);
     if (text !== undefined) form.set("text", text);
     if (polish !== undefined) form.set("polish", String(polish));
     if (photo) form.set("photo", photo, "photo.jpg");
@@ -50,7 +51,7 @@ beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     fakeDb.seed(USER, {
         name: "Ana",
-        now: { underway: { action: "Walk the lake", options: ["Walk the lake", "Call Mom", "Write"], started_at: STARTED }, polish: false },
+        now: { underway: { action: "Walk the lake", started_at: STARTED }, polish: false },
     });
 });
 
@@ -66,7 +67,7 @@ describe("POST /api/now", () => {
         expect(fakeDb.writes).toEqual([{
             op: "set",
             path: USER,
-            data: { now: { underway: { action: "call mom", options: ["call mom", "Write"], started_at: { __op: "serverTimestamp" } } } },
+            data: { now: { underway: { action: "call mom", started_at: { __op: "serverTimestamp" } } } },
         }]);
     });
 
@@ -110,8 +111,16 @@ describe("POST /api/now/posts", () => {
                 polishing: true,
                 created_at: seconds(NOW),
             },
-            remaining: ["Call Mom", "Write"],
         });
+    });
+
+    it("titles the post as the person reworded it, or as committed when they cleared it", async () => {
+        const reworded = await (await finishWith({ action: "  Walked   the whole lake ", text: "Done" })).json();
+        expect(reworded.post.action).toBe("Walked the whole lake");
+
+        fakeDb.seed(USER, { now: { underway: { action: "Walk the lake", started_at: STARTED } } });
+        const cleared = await (await finishWith({ action: "   ", text: "Done" })).json();
+        expect(cleared.post.action).toBe("Walk the lake");
     });
 
     it("has nothing to polish in an empty note, but still remembers the choice", async () => {

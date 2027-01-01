@@ -7,17 +7,21 @@ import type { User } from "firebase/auth";
 import type { Timestamp } from "firebase/firestore";
 import { authFetch } from "@/lib/auth/authFetch";
 import { photoPreview, resizePhoto } from "@/lib/now/resizePhoto";
-import { MAX_TEXT_LENGTH, type NowUnderway } from "@functions/lib/now";
+import { MAX_OPTION_LENGTH, MAX_TEXT_LENGTH, type NowUnderway } from "@functions/lib/now";
 import type { NowPost } from "@/types/post";
 import { formatMinutes } from "./format";
 import { useElapsedMinutes } from "./useElapsedMinutes";
 
-/** What the person has written and chosen so far. NowSheets keeps it, so closing the sheet loses nothing. */
-export type FinishDraft = { text: string; photo: { blob: Blob; preview: string } | null };
-export const EMPTY_DRAFT: FinishDraft = { text: "", photo: null };
+/**
+ * What the person has written and chosen so far. NowSheets keeps it, so closing the
+ * sheet loses nothing. `action` is the title as they reworded it; null until they do.
+ */
+export type FinishDraft = { action: string | null; text: string; photo: { blob: Blob; preview: string } | null };
+export const EMPTY_DRAFT: FinishDraft = { action: null, text: "", photo: null };
 
 /**
- * Finish: what happened, anything unexpected, an optional photo, and Polish (its
+ * Finish: the action's title, which they can reword (left empty, it stays as
+ * committed), what happened, anything unexpected, an optional photo, and Polish (its
  * spelling, grammar and flow fixed in the background after Done). The checkbox
  * opens the way the person left it last time. Drop it ends the action with no post.
  */
@@ -27,7 +31,7 @@ export function FinishSheet({ user, underway, polishDefault, draft, setDraft, on
     polishDefault: boolean;
     draft: FinishDraft;
     setDraft: Dispatch<SetStateAction<FinishDraft>>;
-    onPosted: (post: NowPost, remaining: string[]) => void;
+    onPosted: (post: NowPost) => void;
     onDropped: () => void;
     onClose: () => void;
 }) {
@@ -60,14 +64,15 @@ export function FinishSheet({ user, underway, polishDefault, draft, setDraft, on
         setSaving(true);
         setError(null);
         const form = new FormData();
+        if (draft.action !== null) form.set("action", draft.action);
         form.set("text", draft.text);
         form.set("polish", String(polish));
         if (draft.photo) form.set("photo", draft.photo.blob, "photo.jpg");
         try {
             const res = await authFetch(user, "/api/now/posts", { method: "POST", body: form });
             if (!res.ok) throw new Error(`Now post returned ${res.status}`);
-            const { post, remaining } = (await res.json()) as { post: NowPost; remaining: string[] };
-            onPosted(post, remaining);
+            const { post } = (await res.json()) as { post: NowPost };
+            onPosted(post);
         } catch (err) {
             console.error("Failed to post the action:", err);
             setError(t("error"));
@@ -91,11 +96,17 @@ export function FinishSheet({ user, underway, polishDefault, draft, setDraft, on
 
     return (
         <div>
-            <div className="flex items-start justify-between gap-3">
-                <h2 className="min-w-0 break-words text-lg font-bold tracking-tight text-white">
-                    {underway.action}
-                    {minutes !== null && <> <span className="ml-1 text-xs font-medium tracking-normal text-zinc-500">{formatMinutes(minutes, t)}</span></>}
-                </h2>
+            <div className="flex items-center justify-between gap-3">
+                <input
+                    value={draft.action ?? underway.action}
+                    onChange={(e) => setDraft((d) => ({ ...d, action: e.target.value }))}
+                    placeholder={underway.action}
+                    maxLength={MAX_OPTION_LENGTH}
+                    enterKeyHint="next"
+                    aria-label={t("actionLabel")}
+                    className="-mx-1.5 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-1.5 py-0.5 text-lg font-bold tracking-tight text-white outline-none transition-colors duration-150 placeholder:text-zinc-600 hover:border-white/10 focus:border-white/30"
+                />
+                {minutes !== null && <span className="shrink-0 text-xs font-medium text-zinc-500">{formatMinutes(minutes, t)}</span>}
                 <button type="button" onClick={onClose} aria-label={t("close")} className="-m-2 shrink-0 p-2 text-zinc-500 transition-colors duration-150 hover:text-white">
                     <X className="h-5 w-5" />
                 </button>

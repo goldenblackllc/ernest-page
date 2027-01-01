@@ -2,7 +2,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { db, FieldValue } from "@/lib/firebase/admin";
 import { verifyAuth, unauthorizedResponse } from "@/lib/auth/serverAuth";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rateLimit";
-import { cleanText, remainingOptions, type NowPostDoc } from "@functions/lib/now";
+import { cleanAction, cleanText, type NowPostDoc } from "@functions/lib/now";
 import { serializeNowPost } from "@/lib/posts/serializeNowPost";
 import { deleteNowPhoto, isJpeg, saveNowPhoto } from "@/lib/now/nowPhotos";
 
@@ -22,7 +22,7 @@ const nowPosts = (uid: string) => db.collection("users").doc(uid).collection("no
 
 /**
  * POST /api/now/posts: finish the action underway. Form data: text, polish ("true"),
- * photo (a JPEG, optional). Returns the post and the options Next brings back.
+ * action (the title reworded, optional) and photo (a JPEG, optional). Returns the post.
  */
 export async function POST(req: Request) {
     const uid = await verifyAuth(req);
@@ -35,6 +35,7 @@ export async function POST(req: Request) {
         const form = await req.formData().catch(() => null);
         if (!form) return Response.json({ error: "Expected form data" }, { status: 400 });
         const text = cleanText(form.get("text"));
+        const reworded = cleanAction(form.get("action"));
         const polish = form.get("polish") === "true";
         const photo = form.get("photo");
 
@@ -55,7 +56,7 @@ export async function POST(req: Request) {
             const underway = (await tx.get(userRef)).data()?.now?.underway;
             if (!underway?.action) return null;
             const post: NowPostDoc = {
-                action: underway.action as string,
+                action: reworded || (underway.action as string),
                 raw_text: text,
                 polish: polish && text.length > 0,
                 ...photoFields,
@@ -64,16 +65,13 @@ export async function POST(req: Request) {
             };
             tx.set(postRef, post);
             tx.set(userRef, { now: { underway: FieldValue.delete(), polish } }, { merge: true });
-            return { post, options: Array.isArray(underway.options) ? (underway.options as string[]) : [] };
+            return post;
         });
         if (!finished) {
             if (photoPath) await deleteNowPhoto(photoPath).catch(() => {});
             return Response.json({ error: "No action is underway" }, { status: 409 });
         }
-        return Response.json({
-            post: serializeNowPost(postRef.id, finished.post),
-            remaining: remainingOptions(finished.options, finished.post.action),
-        });
+        return Response.json({ post: serializeNowPost(postRef.id, finished) });
     } catch (error) {
         console.error("Now post error:", error);
         if (photoPath) await deleteNowPhoto(photoPath).catch(() => {});
