@@ -19,7 +19,7 @@ export const MAX_SESSION_HOURS = SESSION_LIMITS.sessionHours;
 const MAX_SESSION_MS = SESSION_MS;
 
 /** Why the last reply didn't arrive, shown above the input. */
-export type ReplyError = 'failed' | 'too_long';
+export type ReplyError = 'failed' | 'message_too_long' | 'too_long';
 
 /** The access-rule reason mirrorReply gives when it refuses a session (HttpsError details). */
 function refusalReason(err: unknown): ReplyRefusal | null {
@@ -158,7 +158,7 @@ export function useMirrorSession({ uid, isOpen, authUser, locale, initialContext
             setIsLoading(false);
             const reason = refusalReason(err);
             if (reason === 'expired' || reason === 'turn_limit') setIsSessionExpired(true);
-            else setReplyError(reason === 'too_long' ? 'too_long' : 'failed');
+            else setReplyError(reason === 'too_long' || reason === 'message_too_long' ? reason : 'failed');
         }
     };
 

@@ -22,7 +22,6 @@ import { currentSituation, localDayHour, type CharacterStyle, type Situation } f
 import { safeTimeZone, localDateKey, relativeDayLabel, relativeMomentLabel, annotateDates } from './lib/utils/relativeDates.js';
 import { computeAge } from './lib/utils/parseBirthDate.js';
 
-const MAX_MESSAGE_LENGTH = 5000;
 const GENERATION_TIMEOUT_MS = 240_000;
 
 interface ChatMessage {
@@ -50,13 +49,13 @@ function checkRateLimit(uid: string) {
 
 /**
  * The session must have been started (and paid for) through /api/consume-session,
- * which records the grant on the active chat. Enforces the turn, time and size limits.
+ * which records the grant on the active chat. Enforces the turn, time, message and history size limits.
  */
 async function requireSessionAccess(uid: string, sessionId: unknown, messages: ChatMessage[]) {
     if (typeof sessionId !== 'string' || !sessionId) throw new HttpsError('invalid-argument', 'Missing session');
     const chat = (await db.collection('users').doc(uid).collection('active_chats').doc(sessionId).get()).data();
     const check = checkReply(chat?.access as SessionGrant | undefined, messages, Date.now());
-    if (!check.ok) throw new HttpsError('permission-denied', 'This session has ended', { reason: check.reason });
+    if (!check.ok) throw new HttpsError('permission-denied', `Reply refused: ${check.reason}`, { reason: check.reason });
     return chat;
 }
 
@@ -179,12 +178,6 @@ export const mirrorReply = onCall<MirrorReplyData>(
         const timeZone = safeTimeZone(request.data?.timeZone);
         if (!sessionId) throw new HttpsError('invalid-argument', 'Missing session');
         if (!Array.isArray(messages) || messages.length === 0) throw new HttpsError('invalid-argument', 'Missing messages');
-
-        // Input length guard — prevent prompt stuffing
-        const lastMessage = messages[messages.length - 1];
-        if (typeof lastMessage?.content === 'string' && lastMessage.content.length > MAX_MESSAGE_LENGTH) {
-            throw new HttpsError('invalid-argument', 'Message is too long. Please keep it under 5,000 characters.');
-        }
 
         const chat = await requireSessionAccess(uid, sessionId, messages);
         // /api/consume-session sets createdAt when the session starts; it never changes after that

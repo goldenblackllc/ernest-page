@@ -157,6 +157,8 @@
     "regenerate": "Regenerar Respuesta",
     "replyFailed": "Tu mensaje no se envió. Inténtalo de nuevo.",
     "replyTooLong": "Esta conversación es demasiado larga para continuar. Cierra para empezar una nueva sesión.",
+    "messageTooLong": "Los mensajes pueden tener hasta {max, number} caracteres. Este tiene {count, number}.",
+    "messageTooLongSent": "Ese mensaje superaba los {max, number} caracteres, así que no se envió.",
     "sessionRoutingSettings": "Configuración de enrutamiento de sesión",
     "removePhoto": "Eliminar foto",
     "send": "Enviar",

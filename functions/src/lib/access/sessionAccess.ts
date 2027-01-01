@@ -27,6 +27,9 @@ export const SESSION_LIMITS = {
 export const SESSION_MS = SESSION_LIMITS.sessionHours * 60 * 60 * 1000;
 export const IDLE_TIMEOUT_MS = SESSION_LIMITS.idleMinutes * 60 * 1000;
 
+/** Cap on one message the person sends (characters). */
+export const MAX_MESSAGE_CHARS = 20_000;
+
 /** Cap on the conversation the client sends with each turn (all messages, characters). */
 export const MAX_HISTORY_CHARS = 300_000;
 
@@ -207,7 +210,7 @@ export function accessSummary(access: AccessState | undefined, signupMs: number 
 
 // ─── During a session ───────────────────────────────────────────────────────
 
-export type ReplyRefusal = 'no_session' | 'expired' | 'turn_limit' | 'too_long';
+export type ReplyRefusal = 'no_session' | 'expired' | 'turn_limit' | 'message_too_long' | 'too_long';
 
 interface MessageLike { role?: string; content?: unknown }
 
@@ -217,6 +220,8 @@ export function checkReply(grant: SessionGrant | undefined, messages: MessageLik
     if (now - grant.granted_at > SESSION_MS) return { ok: false, reason: 'expired' };
     const turns = messages.filter(m => m?.role === 'user').length;
     if (turns > SESSION_LIMITS.turnsPerSession) return { ok: false, reason: 'turn_limit' };
+    const last = messages[messages.length - 1]?.content;
+    if (typeof last === 'string' && last.length > MAX_MESSAGE_CHARS) return { ok: false, reason: 'message_too_long' };
     const chars = messages.reduce((n, m) => n + (typeof m?.content === 'string' ? m.content.length : 0), 0);
     if (chars > MAX_HISTORY_CHARS) return { ok: false, reason: 'too_long' };
     return { ok: true };

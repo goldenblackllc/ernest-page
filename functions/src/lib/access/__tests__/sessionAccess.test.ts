@@ -11,6 +11,7 @@ import {
     membershipActive,
     usedSessionRefundsLeft,
     MAX_HISTORY_CHARS,
+    MAX_MESSAGE_CHARS,
     SESSION_LIMITS,
     SESSION_MS,
     type AccessState,
@@ -156,6 +157,12 @@ describe('checkReply', () => {
     it(`ends after ${SESSION_LIMITS.sessionHours} hours`, () => {
         expect(checkReply(grant, turns(1), NOW + SESSION_MS)).toEqual({ ok: true });
         expect(checkReply(grant, turns(1), NOW + SESSION_MS + 1)).toEqual({ ok: false, reason: 'expired' });
+    });
+
+    it(`allows a message of ${MAX_MESSAGE_CHARS} characters and no more`, () => {
+        const say = (content: string) => [{ role: 'user', content }];
+        expect(checkReply(grant, say('x'.repeat(MAX_MESSAGE_CHARS)), NOW)).toEqual({ ok: true });
+        expect(checkReply(grant, say('x'.repeat(MAX_MESSAGE_CHARS + 1)), NOW)).toEqual({ ok: false, reason: 'message_too_long' });
     });
 
     it('refuses a stuffed history', () => {
