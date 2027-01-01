@@ -209,6 +209,8 @@
     "regenerate": "Regenerate Response",
     "replyFailed": "Your message didn't go through. Try again.",
     "replyTooLong": "This conversation is too long to continue. Close to start a new session.",
+    "messageTooLong": "Messages can be up to {max, number} characters. This one has {count, number}.",
+    "messageTooLongSent": "That message was over {max, number} characters, so it wasn't sent.",
     "sessionRoutingSettings": "Session routing settings",
     "removePhoto": "Remove photo",
     "send": "Send",

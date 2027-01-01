@@ -93,4 +93,18 @@ describe('useMirrorSession sendMessage', () => {
         expect(result.current.messages).toEqual([]);
         expect(result.current.isLoading).toBe(false);
     });
+
+    it.each([
+        ['message_too_long', 'message_too_long'],
+        ['too_long', 'too_long'],
+        [undefined, 'failed'],
+    ])('says why the reply was refused (%s)', async (reason, shown) => {
+        mocks.mirrorReply.mockRejectedValue({ code: 'functions/permission-denied', details: { reason } });
+        const { result } = await openSession();
+
+        await act(async () => { await result.current.sendMessage('Hello'); });
+
+        expect(result.current.replyError).toBe(shown);
+        expect(result.current.isLoading).toBe(false);
+    });
 });

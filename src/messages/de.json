@@ -157,6 +157,8 @@
     "regenerate": "Antwort neu generieren",
     "replyFailed": "Deine Nachricht kam nicht an. Versuch es noch einmal.",
     "replyTooLong": "Dieses Gespräch ist zu lang, um weiterzumachen. Schließe, um eine neue Sitzung zu beginnen.",
+    "messageTooLong": "Nachrichten dürfen bis zu {max, number} Zeichen lang sein. Diese hat {count, number}.",
+    "messageTooLongSent": "Diese Nachricht hatte mehr als {max, number} Zeichen und wurde nicht gesendet.",
     "sessionRoutingSettings": "Sitzungs-Routing-Einstellungen",
     "removePhoto": "Foto entfernen",
     "send": "Senden",

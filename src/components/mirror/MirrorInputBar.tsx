@@ -13,11 +13,14 @@ interface MirrorInputBarProps {
     onStop: () => void;
     isLoading: boolean;
     isSessionLimited: boolean;
+    /** Over the message size limit: the send button stays off. */
+    isTooLong: boolean;
 }
 
 /** Textarea with the inline send / stop button. */
-export function MirrorInputBar({ textareaRef, input, onInputChange, onSubmit, onStop, isLoading, isSessionLimited }: MirrorInputBarProps) {
+export function MirrorInputBar({ textareaRef, input, onInputChange, onSubmit, onStop, isLoading, isSessionLimited, isTooLong }: MirrorInputBarProps) {
     const t = useTranslations();
+    const canSend = !!input.trim() && !isTooLong;
 
     return (
         <div className={cn(
@@ -36,7 +39,7 @@ export function MirrorInputBar({ textareaRef, input, onInputChange, onSubmit, on
                 onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
-                        if (input.trim() && !isLoading && !isSessionLimited) {
+                        if (canSend && !isLoading && !isSessionLimited) {
                             onSubmit();
                         }
                     }
@@ -57,10 +60,10 @@ export function MirrorInputBar({ textareaRef, input, onInputChange, onSubmit, on
                 ) : (
                     <button
                         onClick={() => onSubmit()}
-                        disabled={!input.trim()}
+                        disabled={!canSend}
                         className={cn(
                             "w-9 h-9 rounded-full flex items-center justify-center transition-all",
-                            input.trim()
+                            canSend
                                 ? "bg-white text-black shadow-lg hover:bg-zinc-200"
                                 : "bg-zinc-800/80 text-zinc-600 cursor-not-allowed"
                         )}

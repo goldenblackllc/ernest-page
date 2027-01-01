@@ -157,6 +157,8 @@
     "regenerate": "Régénérer la Réponse",
     "replyFailed": "Votre message n'est pas passé. Réessayez.",
     "replyTooLong": "Cette conversation est trop longue pour continuer. Fermez pour commencer une nouvelle session.",
+    "messageTooLong": "Les messages peuvent faire jusqu'à {max, number} caractères. Celui-ci en fait {count, number}.",
+    "messageTooLongSent": "Ce message dépassait {max, number} caractères, il n'a donc pas été envoyé.",
     "sessionRoutingSettings": "Paramètres de routage de session",
     "removePhoto": "Supprimer la photo",
     "send": "Envoyer",

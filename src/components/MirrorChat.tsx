@@ -11,6 +11,7 @@ import type { SessionRouting } from "@/types/chat";
 import type { CharacterProfile } from "@/types/character";
 import { useCharacterNow } from "@/hooks/useCharacterNow";
 import { useMirrorSession, MAX_EXCHANGES, MAX_SESSION_HOURS } from "@/hooks/useMirrorSession";
+import { MAX_MESSAGE_CHARS } from "@functions/lib/access/sessionAccess";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { useCharacterTTS } from "@/hooks/useCharacterTTS";
 import { MirrorHeader } from "@/components/mirror/MirrorHeader";
@@ -119,9 +120,13 @@ export function MirrorChat({ isOpen, onClose, profile, uid, initialContext, defa
         el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
     };
 
+    // The server refuses longer messages; say so before sending, and keep the text
+    const messageChars = input.trim().length;
+    const isMessageTooLong = messageChars > MAX_MESSAGE_CHARS;
+
     const handleSubmit = async () => {
         const text = input.trim();
-        if (!text || isLoading || isSessionLimited) return;
+        if (!text || isMessageTooLong || isLoading || isSessionLimited) return;
 
         // Unlock audio while the tap still counts as a user gesture
         tts.prepareAudioForReply();
@@ -253,10 +258,12 @@ export function MirrorChat({ isOpen, onClose, profile, uid, initialContext, defa
                                 <div className={`absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-max max-w-[90vw] ${session.replyError ? '-top-20' : '-top-12'}`}>
                                     {session.replyError && (
                                         <p role="alert" className="text-xs text-amber-400/90 text-center">
-                                            {t(session.replyError === 'too_long' ? 'mirrorChat.replyTooLong' : 'mirrorChat.replyFailed')}
+                                            {session.replyError === 'too_long' ? t('mirrorChat.replyTooLong')
+                                                : session.replyError === 'message_too_long' ? t('mirrorChat.messageTooLongSent', { max: MAX_MESSAGE_CHARS })
+                                                : t('mirrorChat.replyFailed')}
                                         </p>
                                     )}
-                                    {session.replyError !== 'too_long' && <button
+                                    {session.replyError !== 'too_long' && session.replyError !== 'message_too_long' && <button
                                         onClick={session.reload}
                                         className="text-xs bg-zinc-800 text-zinc-400 px-3 py-1.5 rounded-full flex items-center gap-2 hover:text-white hover:bg-zinc-700 transition-colors shadow-lg border border-zinc-700/50"
                                     >
@@ -309,6 +316,12 @@ export function MirrorChat({ isOpen, onClose, profile, uid, initialContext, defa
                                 </div>
                             )}
 
+                            {isMessageTooLong && (
+                                <p role="alert" className="text-xs text-amber-400/90 mb-2">
+                                    {t('mirrorChat.messageTooLong', { max: MAX_MESSAGE_CHARS, count: messageChars })}
+                                </p>
+                            )}
+
                             {/* Textarea + inline send button */}
                             <MirrorInputBar
                                 textareaRef={textareaRef}
@@ -318,6 +331,7 @@ export function MirrorChat({ isOpen, onClose, profile, uid, initialContext, defa
                                 onStop={session.stop}
                                 isLoading={isLoading}
                                 isSessionLimited={isSessionLimited}
+                                isTooLong={isMessageTooLong}
                             />
                         </div>
                     </div>
